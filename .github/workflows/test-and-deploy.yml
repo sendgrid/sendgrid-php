@@ -5,9 +5,6 @@ on:
     tags: [ '*' ]
   pull_request:
     branches: [ main ]
-  schedule:
-    # Run automatically at 8AM PST Monday-Friday
-    - cron: '0 15 * * 1-5'
   workflow_dispatch:
 
 env:
@@ -16,7 +13,8 @@ env:
 jobs:
   test:
     name: Test - PHP ${{ matrix.php }}
-    runs-on: ubuntu-x64
+    # Fork PRs run on GitHub's standard runners, without Artifactory or secrets (ADR 0057).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || 'ubuntu-x64' }}
     if: github.repository_owner == 'sendgrid'
     timeout-minutes: 20
     permissions:
@@ -50,16 +48,18 @@ jobs:
           # The release action verifies refs/tags/<tag> in the local clone.
           fetch-depth: 0
 
-      - name: Artifactory OIDC Auth
-        uses: twilio/sdk-actions/artifactory-oidc@0375437914d535a5fb178bdbfdb5d51bdde2616e # v1
-        with:
-          ecosystem: php
-
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.1'
           extensions: gmp
+
+      # After Setup PHP: artifactory-oidc's php mode needs composer on PATH.
+      - name: Artifactory OIDC Auth
+        uses: twilio/sdk-actions/artifactory-oidc@e22fa7d16d9cfd4f046cb00f471301f5e0a9c546 # v1
+        with:
+          ecosystem: php
+          provider-name: github-actions-sendgrid
 
       - name: Build Release Artifacts
         run: make bundle
