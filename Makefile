@@ -1,4 +1,4 @@
-.PHONY: clean install ci-install test test-integ test-docker bundle
+.PHONY: clean install ci-install test test-integ test-docker test-docker-deps bundle
 
 clean:
 	@rm -rf vendor composer.lock sendgrid-php.zip
@@ -28,9 +28,15 @@ test-integ: test
 	vendor/bin/phpunit test --filter test*
 
 version ?= latest
+COMPOSE := $(shell docker compose version >/dev/null 2>&1 && echo "docker compose" || echo "docker-compose")
 test-docker:
-	dependencies=lowest version=$(version) bash ./prism.sh
-	dependencies=highest version=$(version) bash ./prism.sh
+	$(MAKE) test-docker-deps dependencies=lowest
+	$(MAKE) test-docker-deps dependencies=highest
+
+test-docker-deps:
+	version=$(version) dependencies=$(dependencies) $(COMPOSE) -f mock-server/docker-compose.yml up --build --force-recreate \
+		--abort-on-container-exit --exit-code-from helper-runner --remove-orphans; \
+	status=$$?; version=$(version) dependencies=$(dependencies) $(COMPOSE) -f mock-server/docker-compose.yml down --remove-orphans; exit $$status
 
 bundle: ci-install
 	zip -r sendgrid-php.zip . -x \*.git\* \*composer.json\* \*scripts\* \*test\* \*prism\*

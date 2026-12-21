@@ -29,6 +29,12 @@ jobs:
       - name: Checkout sendgrid-php
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
+      # make test-docker runs the mock server with Docker Compose, which the ubuntu-x64 image doesn't include.
+      - name: Install Docker Compose
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y docker-compose
+
       - name: Run Unit Tests
         run: make test-docker version=${{ matrix.php }}
 
